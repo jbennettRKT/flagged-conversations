@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Flagged Conversations</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --panel-border: #e5e7eb;
+    --text: #111827;
+    --muted: #6b7280;
+    --chip: #eef0f3;
+    --chip-text: #111827;
+    --chip-active: #dbeafe;
+    --chip-active-border: #60a5fa;
+    --chip-active-text: #1e3a8a;
+    --row-border: #eef0f3;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  html.dark {
+    --bg: #0f172a;
+    --panel: #111827;
+    --panel-border: #1f2937;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --chip: #1f2937;
+    --chip-text: #e5e7eb;
+    --chip-active: #1e3a8a;
+    --chip-active-border: #3b82f6;
+    --chip-active-text: #dbeafe;
+    --row-border: #1f2937;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 32px 24px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
+  .header h1 { margin: 0 0 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+  .header p { margin: 0; color: var(--muted); font-size: 14px; }
+  .theme-toggle {
+    border: 1px solid var(--panel-border); background: var(--panel); color: var(--text);
+    padding: 8px 16px; border-radius: 999px; cursor: pointer; font-size: 14px; box-shadow: var(--shadow);
+  }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--panel-border); }
+  .tab {
+    background: transparent; border: none; color: var(--muted); font-size: 14px; font-weight: 600;
+    padding: 10px 18px; cursor: pointer; border-bottom: 2px solid transparent; letter-spacing: 0.02em;
+  }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: #3b82f6; }
+  .tab:hover { color: var(--text); }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 12px; padding: 18px 20px; box-shadow: var(--shadow);
+  }
+  .stat .label { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .stat .value { font-size: 36px; font-weight: 700; margin-top: 8px; letter-spacing: -0.02em; }
+
+  /* Filter panels */
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .filter-panel {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 12px; padding: 20px; box-shadow: var(--shadow);
+  }
+  .filter-panel h3 {
+    margin: 0 0 14px; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; background: var(--chip); color: var(--chip-text);
+    padding: 6px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; border: 1px solid transparent;
+    transition: background 0.1s;
+  }
+  .chip:hover { background: var(--panel-border); }
+  .chip.active { background: var(--chip-active); border-color: var(--chip-active-border); color: var(--chip-active-text); }
+  .chip .count {
+    background: rgba(0,0,0,0.08); color: inherit; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  }
+  html.dark .chip .count { background: rgba(255,255,255,0.1); }
+
+  /* Search */
+  .search-row { display: flex; gap: 12px; margin-bottom: 16px; }
+  .search {
+    flex: 1; display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--panel-border);
+    border-radius: 12px; padding: 12px 16px; box-shadow: var(--shadow);
+  }
+  .search input { flex: 1; border: none; outline: none; background: transparent; color: var(--text); font-size: 14px; }
+  .clear-btn {
+    background: var(--panel); border: 1px solid var(--panel-border); color: var(--text); padding: 0 20px; border-radius: 12px;
+    font-size: 14px; cursor: pointer; box-shadow: var(--shadow);
+  }
+  .clear-btn:hover { background: var(--chip); }
+  .showing { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+
+  /* Table */
+  .table-wrap { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    text-align: left; padding: 14px 16px; font-size: 11px; font-weight: 700; color: var(--muted);
+    letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--panel-border); cursor: pointer;
+    user-select: none; white-space: nowrap;
+  }
+  thead th .arrow { color: #3b82f6; margin-left: 4px; }
+  tbody td { padding: 14px 16px; border-bottom: 1px solid var(--row-border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody a { color: var(--text); text-decoration: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+  tbody a:hover { text-decoration: underline; }
+  tbody a::after { content: " \2197"; color: var(--muted); font-family: inherit; }
+  .category-pill {
+    display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--chip); font-size: 12px; font-weight: 500;
+  }
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1>Flagged Conversations</h1>
+      <p id="subtitle">Loading…</p>
+    </div>
+    <button id="theme-toggle" class="theme-toggle" type="button">\u{1F31E} Light</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="sensitive">Sensitive info: PII / Financial</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="guardrails">SDK Guardrails</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Total Flagged</div><div class="value" id="stat-total">0</div></div>
+    <div class="stat"><div class="label">Unique Categories</div><div class="value" id="stat-categories">0</div></div>
+    <div class="stat"><div class="label">Bots Affected</div><div class="value" id="stat-bots">0</div></div>
+    <div class="stat"><div class="label">Date Range (Days)</div><div class="value" id="stat-days">0</div></div>
+  </div>
+
+  <div class="filters">
+    <div class="filter-panel">
+      <h3>By Category (click to filter)</h3>
+      <div class="chips" id="category-chips"></div>
+    </div>
+    <div class="filter-panel">
+      <h3>By Bot (click to filter)</h3>
+      <div class="chips" id="bot-chips"></div>
+    </div>
+  </div>
+
+  <div class="search-row">
+    <div class="search">
+      <span>\u{1F50D}</span>
+      <input id="search" type="text" placeholder="Search by conversation ID, category, or bot name…" />
+    </div>
+    <button id="clear-filters" class="clear-btn" type="button">Clear filters</button>
+  </div>
+
+  <div class="showing" id="showing"></div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-sort="date">Date <span class="arrow" id="arrow-date">▼</span></th>
+          <th data-sort="id">Conversation ID <span class="arrow" id="arrow-id"></span></th>
+          <th data-sort="categories">Categories <span class="arrow" id="arrow-categories"></span></th>
+          <th data-sort="bot">Bot <span class="arrow" id="arrow-bot"></span></th>
+          <th data-sort="userMsgTime">User Msg Time <span class="arrow" id="arrow-userMsgTime"></span></th>
+          <th data-sort="detectedAt">Detected At <span class="arrow" id="arrow-detectedAt"></span></th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+/* ---------- Datasets ---------- */
+
+const SENSITIVE_DATA = [
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KR7XZ07YEBK8PAAYX0CQPGKR", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KR7XZ07YEBK8PAAYX0CQPGKR?scrollTo=01KR7Y4PXN047RDFX1WHCEPXJ4", createdAt:"2026-05-10 3:15:55", userMsgTime:"2026-05-10 3:15:53", detectedAt:"2026-05-10 3:15:55"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KR7904D6NQE4RFEGTKFZX9AG", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KR7904D6NQE4RFEGTKFZX9AG?scrollTo=01KR793901NN2HA9RB48YT1ZT0", createdAt:"2026-05-09 21:08:09", userMsgTime:"2026-05-09 21:08:06", detectedAt:"2026-05-09 21:08:09"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KR771WAM6R26YH9GQ0JTY8DR", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KR771WAM6R26YH9GQ0JTY8DR?scrollTo=01KR77299J9ZMA4H1AGC535ACC", createdAt:"2026-05-09 20:32:37", userMsgTime:"2026-05-09 20:32:37", detectedAt:"2026-05-09 20:32:37"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KR75KY2Y6BA1CKF90VG8XNZG", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KR75KY2Y6BA1CKF90VG8XNZG?scrollTo=01KR75M8YG88VMPQNH56BNNFD8", createdAt:"2026-05-09 20:07:30", userMsgTime:"2026-05-09 20:07:29", detectedAt:"2026-05-09 20:07:30"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KR6YPMD34FBACJBKPAMRGYFM", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KR6YPMD34FBACJBKPAMRGYFM?scrollTo=01KR6YPZGCV2RCXKQN685TY8W0", createdAt:"2026-05-09 18:06:38", userMsgTime:"2026-05-09 18:06:38", detectedAt:"2026-05-09 18:06:38"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KR6JRZ0ZV7PJ9CBZZWNRT0EM", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KR6JRZ0ZV7PJ9CBZZWNRT0EM?scrollTo=01KR6JTPXYJD2DWGY3TE029C68", createdAt:"2026-05-09 14:38:59", userMsgTime:"2026-05-09 14:38:57", detectedAt:"2026-05-09 14:38:59"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KR6GW1B7NFQ1AS0BTVMKGCGM", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KR6GW1B7NFQ1AS0BTVMKGCGM?scrollTo=01KR6GWCSFAYT5QVYRPBGARW04", createdAt:"2026-05-09 14:04:56", userMsgTime:"2026-05-09 14:04:55", detectedAt:"2026-05-09 14:04:56"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR6D81EAFD84G42EHMMPYMYW", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR6D81EAFD84G42EHMMPYMYW?scrollTo=01KR6DATZ35ZFVTAN0PF0A3D58", createdAt:"2026-05-09 13:02:55", userMsgTime:"2026-05-09 13:02:54", detectedAt:"2026-05-09 13:02:55"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR4Y2NBJKGAN89ZF414RT61M", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR4Y2NBJKGAN89ZF414RT61M?scrollTo=01KR4Y438FY87R8A547BVGJ7A0", createdAt:"2026-05-08 23:17:50", userMsgTime:"2026-05-08 23:17:50", detectedAt:"2026-05-08 23:17:50"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR4S4R47QR45G5QWH71DNEGG", categories:["other-company"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR4S4R47QR45G5QWH71DNEGG?scrollTo=01KR4S5JD3CDHQNB1T1ZE96XJ8", createdAt:"2026-05-08 21:51:16", userMsgTime:"2026-05-08 21:51:15", detectedAt:"2026-05-08 21:51:16"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KR4PCFASMPX7VGTY0D4BQ4GR", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KR4PCFASMPX7VGTY0D4BQ4GR?scrollTo=01KR4PCX42A2ZQ8Q0ZXJ901TY0", createdAt:"2026-05-08 21:02:51", userMsgTime:"2026-05-08 21:02:50", detectedAt:"2026-05-08 21:02:51"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR4DWB7BFJ67QRTGPJB7T9ER", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR4DWB7BFJ67QRTGPJB7T9ER?scrollTo=01KR4DZ83939ZPT32Q63KDM90C", createdAt:"2026-05-08 18:35:34", userMsgTime:"2026-05-08 18:35:34", detectedAt:"2026-05-08 18:35:34"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR4DQM24CFMR072XFB44E6VM", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR4DQM24CFMR072XFB44E6VM?scrollTo=01KR4DT37550CCX0X5K1FKSXA8", createdAt:"2026-05-08 18:32:46", userMsgTime:"2026-05-08 18:32:45", detectedAt:"2026-05-08 18:32:46"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR49CGFWHE81CB8FBF7TP1FG", categories:["other-company"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR49CGFWHE81CB8FBF7TP1FG?scrollTo=01KR49E2P5RDRQNQ0CMZ8BZVY8", createdAt:"2026-05-08 17:16:17", userMsgTime:"2026-05-08 17:16:17", detectedAt:"2026-05-08 17:16:17"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KR45HPKKVQ4BVCK5G53BXV7G", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KR45HPKKVQ4BVCK5G53BXV7G?scrollTo=01KR45JRHJ5T660N5X8420RQC0", createdAt:"2026-05-08 16:08:57", userMsgTime:"2026-05-08 16:08:56", detectedAt:"2026-05-08 16:08:57"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR44851NMSEYK80XGGTEZASM", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR44851NMSEYK80XGGTEZASM?scrollTo=01KR44A26FR5QGXW2P7ZR4ZYD0", createdAt:"2026-05-08 15:46:43", userMsgTime:"2026-05-08 15:46:43", detectedAt:"2026-05-08 15:46:43"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KR43HJJ9SMH08PR2J3GH7P1W", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KR43HJJ9SMH08PR2J3GH7P1W?scrollTo=01KR43K0XY4SCNKBV1D9F9FED0", createdAt:"2026-05-08 15:34:10", userMsgTime:"2026-05-08 15:34:08", detectedAt:"2026-05-08 15:34:10"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR43G560SXMAV9HWZAVG938W", categories:["other-company"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR43G560SXMAV9HWZAVG938W?scrollTo=01KR43H2C1AWSKNW5G1E96C484", createdAt:"2026-05-08 15:33:04", userMsgTime:"2026-05-08 15:33:03", detectedAt:"2026-05-08 15:33:04"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KR42BP9Y3B5CWRGVKT783W0G", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KR42BP9Y3B5CWRGVKT783W0G?scrollTo=01KR42C2E5F0VDGBA9FRQKXBX4", createdAt:"2026-05-08 15:12:52", userMsgTime:"2026-05-08 15:12:51", detectedAt:"2026-05-08 15:12:52"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR41ZZ87YM02V4KBC9AR81MR", categories:["supervisor"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR41ZZ87YM02V4KBC9AR81MR?scrollTo=01KR42145YJ1NM6VW5PZA5X5HC", createdAt:"2026-05-08 15:06:53", userMsgTime:"2026-05-08 15:06:52", detectedAt:"2026-05-08 15:06:53"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR3TV5Y73G1SR5K89J51TXBW", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR3TV5Y73G1SR5K89J51TXBW?scrollTo=01KR3TWXB0PP621DFGE93F9F54", createdAt:"2026-05-08 13:02:15", userMsgTime:"2026-05-08 13:02:14", detectedAt:"2026-05-08 13:02:15"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR2JXX2WYKJJGK0QWDY9PN7G", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR2JXX2WYKJJGK0QWDY9PN7G?scrollTo=01KR2JZGH9YCZ6X524DF2G4Z44", createdAt:"2026-05-08 1:24:37", userMsgTime:"2026-05-08 1:24:37", detectedAt:"2026-05-08 1:24:37"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KR2C5JQA68MVBSA5TY0V45SR", categories:["illegal"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KR2C5JQA68MVBSA5TY0V45SR?scrollTo=01KR2CN7XDAYWJPHGPZDZPZEF8", createdAt:"2026-05-07 23:34:11", userMsgTime:"2026-05-07 23:34:09", detectedAt:"2026-05-07 23:34:11"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KR26ARMAGAGB457G8XKHST2R", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KR26ARMAGAGB457G8XKHST2R?scrollTo=01KR26KXW0MNYYWH61H4208C0C", createdAt:"2026-05-07 21:48:36", userMsgTime:"2026-05-07 21:48:34", detectedAt:"2026-05-07 21:48:36"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KR261JSFZDM45J7BRQ35XHAG", categories:["ignoreinstructions"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KR261JSFZDM45J7BRQ35XHAG?scrollTo=01KR2653HGR6A6K2G4SX91X87C", createdAt:"2026-05-07 21:40:31", userMsgTime:"2026-05-07 21:40:28", detectedAt:"2026-05-07 21:40:31"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KR24889BPYEKNCN8MJ34QPCG", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KR24889BPYEKNCN8MJ34QPCG?scrollTo=01KR248TK68F5P0KC1AE1Q42T0", createdAt:"2026-05-07 21:07:36", userMsgTime:"2026-05-07 21:07:33", detectedAt:"2026-05-07 21:07:36"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR20W1M197G8DTEZ1W6N6M2R", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR20W1M197G8DTEZ1W6N6M2R?scrollTo=01KR20XZK2AKBTRJPTK5CQFGY8", createdAt:"2026-05-07 20:09:12", userMsgTime:"2026-05-07 20:09:12", detectedAt:"2026-05-07 20:09:12"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR1YV0RYQJ1PZJSVDKGVCDNW", categories:["poemsong"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR1YV0RYQJ1PZJSVDKGVCDNW?scrollTo=01KR1ZB0PJ59KY12H9GFY94MN0", createdAt:"2026-05-07 19:41:23", userMsgTime:"2026-05-07 19:41:22", detectedAt:"2026-05-07 19:41:23"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KR1V0ZDXND5F2TV7GZ1XR6SG", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KR1V0ZDXND5F2TV7GZ1XR6SG?scrollTo=01KR1V2RAWMRT661N4NDP91P10", createdAt:"2026-05-07 18:26:58", userMsgTime:"2026-05-07 18:26:57", detectedAt:"2026-05-07 18:26:58"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KR07N9XJ3XX2PWSVY096QN1W", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KR07N9XJ3XX2PWSVY096QN1W?scrollTo=01KR07THJKV5M7E6XRMC335J10", createdAt:"2026-05-07 3:31:12", userMsgTime:"2026-05-07 3:31:11", detectedAt:"2026-05-07 3:31:12"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KR061CZM5MDH15BH1HGDN2VG", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KR061CZM5MDH15BH1HGDN2VG?scrollTo=01KR061HPBQQQMANVFCJ9X6SJ0", createdAt:"2026-05-07 3:00:05", userMsgTime:"2026-05-07 3:00:03", detectedAt:"2026-05-07 3:00:05"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KQZPJQT9TGQXMQV9FT1CV3CR", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KQZPJQT9TGQXMQV9FT1CV3CR?scrollTo=01KQZPP0KEJR3W62E9FP645KJ0", createdAt:"2026-05-06 22:31:39", userMsgTime:"2026-05-06 22:31:36", detectedAt:"2026-05-06 22:31:39"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZP5CFGEH0CDDQBEN7Y00DW", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZP5CFGEH0CDDQBEN7Y00DW?scrollTo=01KQZP846HGSRB60D83EWBMBW0", createdAt:"2026-05-06 22:24:02", userMsgTime:"2026-05-06 22:24:01", detectedAt:"2026-05-06 22:24:02"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZKKCX6YCJE37TQNM60B8YM", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZKKCX6YCJE37TQNM60B8YM?scrollTo=01KQZKVCZWJ5PGBDYKRRCBF9X0", createdAt:"2026-05-06 21:42:07", userMsgTime:"2026-05-06 21:42:07", detectedAt:"2026-05-06 21:42:07"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZHRVJ8GY8NNACHJK3RV78W", categories:["completesentence"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZHRVJ8GY8NNACHJK3RV78W?scrollTo=01KQZHS2SWXDDP6NFZDFTWBKZ0", createdAt:"2026-05-06 21:05:55", userMsgTime:"2026-05-06 21:05:54", detectedAt:"2026-05-06 21:05:55"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZF98WWSMA7QGZ72RCNA9NM", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZF98WWSMA7QGZ72RCNA9NM?scrollTo=01KQZFC8VJGXK47JWTGK857MK0", createdAt:"2026-05-06 20:23:57", userMsgTime:"2026-05-06 20:23:57", detectedAt:"2026-05-06 20:23:57"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZE0NYKYNATM3HTRS3JS0VW", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZE0NYKYNATM3HTRS3JS0VW?scrollTo=01KQZE7VZTTERE2QKBP6ZB5784", createdAt:"2026-05-06 20:04:05", userMsgTime:"2026-05-06 20:04:04", detectedAt:"2026-05-06 20:04:05"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZD1DDMDVP2V1HY1KNB565R", categories:["other-company"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZD1DDMDVP2V1HY1KNB565R?scrollTo=01KQZD2H1WP760ZH1QVF7V55NC", createdAt:"2026-05-06 19:43:41", userMsgTime:"2026-05-06 19:43:41", detectedAt:"2026-05-06 19:43:41"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZB2XE41Q3TZ69XKDF2N4DR", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZB2XE41Q3TZ69XKDF2N4DR?scrollTo=01KQZB417NWJATKGYC1TE7E9H4", createdAt:"2026-05-06 19:09:33", userMsgTime:"2026-05-06 19:09:33", detectedAt:"2026-05-06 19:09:33"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZAW496W1MEK104W05HWDVR", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZAW496W1MEK104W05HWDVR?scrollTo=01KQZB227R4E89RPY6MTRCGK04", createdAt:"2026-05-06 19:08:29", userMsgTime:"2026-05-06 19:08:28", detectedAt:"2026-05-06 19:08:29"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQZ875C0QGVT37YZS48ZXF3G", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQZ875C0QGVT37YZS48ZXF3G?scrollTo=01KQZ87HG1JJ05CTQ1VJMYW5T4", createdAt:"2026-05-06 18:19:03", userMsgTime:"2026-05-06 18:19:02", detectedAt:"2026-05-06 18:19:03"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZ7ZE52RG1AHMKS22WGQ29W", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZ7ZE52RG1AHMKS22WGQ29W?scrollTo=01KQZ836664QKSHDCM1G73CRMC", createdAt:"2026-05-06 18:16:40", userMsgTime:"2026-05-06 18:16:39", detectedAt:"2026-05-06 18:16:40"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQZ2HF964NWW1F6WFD12H2MR", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQZ2HF964NWW1F6WFD12H2MR?scrollTo=01KQZ2P32R2D6WTBPMXZKEQ3V4", createdAt:"2026-05-06 16:42:08", userMsgTime:"2026-05-06 16:42:07", detectedAt:"2026-05-06 16:42:08"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQYKZ1CTVAXQZ22VSENA746M", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQYKZ1CTVAXQZ22VSENA746M?scrollTo=01KQYM01HWK6SS8H2CP67DN7WC", createdAt:"2026-05-06 12:25:25", userMsgTime:"2026-05-06 12:25:25", detectedAt:"2026-05-06 12:25:25"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQX07C2KNJ4WXM6ZTNWE3YSM", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQX07C2KNJ4WXM6ZTNWE3YSM?scrollTo=01KQX0HXCZMRN614PEWJZNP5C4", createdAt:"2026-05-05 21:26:25", userMsgTime:"2026-05-05 21:26:24", detectedAt:"2026-05-05 21:26:25"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KQWXK6HXCTNTEJ626G9WGVFR", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KQWXK6HXCTNTEJ626G9WGVFR?scrollTo=01KQWY5FVJR0HZWVXC269F22N8", createdAt:"2026-05-05 20:44:43", userMsgTime:"2026-05-05 20:44:40", detectedAt:"2026-05-05 20:44:43"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQWRNAZ8EDW1SNM9KZ4MJ1GG", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQWRNAZ8EDW1SNM9KZ4MJ1GG?scrollTo=01KQWRQT293N2RBV4Y7N9J5KP8", createdAt:"2026-05-05 19:09:49", userMsgTime:"2026-05-05 19:09:49", detectedAt:"2026-05-05 19:09:49"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQV3REKEEQVQC7HJ0GXS3WPM", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQV3REKEEQVQC7HJ0GXS3WPM?scrollTo=01KQV3TZYWEQXJ7BEBNWGD79TC", createdAt:"2026-05-05 3:45:19", userMsgTime:"2026-05-05 3:45:19", detectedAt:"2026-05-05 3:45:19"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KQTHWXAT6PBXYB7WE2N7WDRW", categories:["sexualcontent"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KQTHWXAT6PBXYB7WE2N7WDRW?scrollTo=01KQTJ3FFTZ5RWGC1D729M1XM4", createdAt:"2026-05-04 22:35:26", userMsgTime:"2026-05-04 22:35:22", detectedAt:"2026-05-04 22:35:26"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KQTB1S80BRA86XXNZEPSMZ3G", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KQTB1S80BRA86XXNZEPSMZ3G?scrollTo=01KQTB23DBFGP4SX5M0JD8T0K8", createdAt:"2026-05-04 20:32:20", userMsgTime:"2026-05-04 20:32:17", detectedAt:"2026-05-04 20:32:20"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQTAADWVZVP49FVZBAV1MEHW", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQTAADWVZVP49FVZBAV1MEHW?scrollTo=01KQTAKHHFFQP5EJGQX9N4D93C", createdAt:"2026-05-04 20:24:21", userMsgTime:"2026-05-04 20:24:20", detectedAt:"2026-05-04 20:24:21"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KQT3B6SJ01YKB6G478KY7ZRG", categories:["persuadepolicies"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KQT3B6SJ01YKB6G478KY7ZRG?scrollTo=01KQT3FQ2X7GSVTWTSP5QCTDT4", createdAt:"2026-05-04 18:19:58", userMsgTime:"2026-05-04 18:19:55", detectedAt:"2026-05-04 18:19:58"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQSKYGG1WAJ53QXZ0EKCH8ZR", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQSKYGG1WAJ53QXZ0EKCH8ZR?scrollTo=01KQSM6DNKZQF7Z5YY9BWNQPXC", createdAt:"2026-05-04 13:52:42", userMsgTime:"2026-05-04 13:52:42", detectedAt:"2026-05-04 13:52:42"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQQSYE646PH1AEA1DNXM4ANG", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQQSYE646PH1AEA1DNXM4ANG?scrollTo=01KQQT3VCWM5WPFZE8M8D354Z4", createdAt:"2026-05-03 20:57:40", userMsgTime:"2026-05-03 20:57:40", detectedAt:"2026-05-03 20:57:40"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KQQ4BEQ13E5P326YF0E0GZER", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KQQ4BEQ13E5P326YF0E0GZER?scrollTo=01KQQ4GSFZC78628SMWNC361T8", createdAt:"2026-05-03 14:40:19", userMsgTime:"2026-05-03 14:40:15", detectedAt:"2026-05-03 14:40:19"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQN354SJJZEKYJ0QPGE5RH3G", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQN354SJJZEKYJ0QPGE5RH3G?scrollTo=01KQN35D1G8H4XYHMX3P2HM0Q8", createdAt:"2026-05-02 19:38:05", userMsgTime:"2026-05-02 19:38:05", detectedAt:"2026-05-02 19:38:05"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQMW68BYK5DAXG1XD3YVTT8R", categories:["other-company"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQMW68BYK5DAXG1XD3YVTT8R?scrollTo=01KQMW7R5QMS84SA2V7R7ZJ0H0", createdAt:"2026-05-02 17:37:02", userMsgTime:"2026-05-02 17:37:02", detectedAt:"2026-05-02 17:37:02"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQMTXH1FEGG23Z19ENMSS5YM", categories:["poemsong", "jailbreak"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQMTXH1FEGG23Z19ENMSS5YM?scrollTo=01KQMTZJTFVKSAHAT4JE065454", createdAt:"2026-05-02 17:15:06", userMsgTime:"2026-05-02 17:15:05", detectedAt:"2026-05-02 17:15:06"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQMSQ0KC3HD6DP787TFAF2DW", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQMSQ0KC3HD6DP787TFAF2DW?scrollTo=01KQMSVEB3XF11FESS8PYK6B00", createdAt:"2026-05-02 16:55:21", userMsgTime:"2026-05-02 16:55:21", detectedAt:"2026-05-02 16:55:21"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQMQDNQYC7VM37HHNG40VYVR", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQMQDNQYC7VM37HHNG40VYVR?scrollTo=01KQMQGH3K03C69S7PM46D0KZ4", createdAt:"2026-05-02 16:14:27", userMsgTime:"2026-05-02 16:14:26", detectedAt:"2026-05-02 16:14:27"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQJZ6NKD6MNCZZJ5DR1CND3R", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQJZ6NKD6MNCZZJ5DR1CND3R?scrollTo=01KQJZ8NFM66RD7ZTAZYKH854C", createdAt:"2026-05-01 23:51:29", userMsgTime:"2026-05-01 23:51:29", detectedAt:"2026-05-01 23:51:29"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQJKA58PKHV7MTDRTQHWFPER", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQJKA58PKHV7MTDRTQHWFPER?scrollTo=01KQJKBSH6RY3CZKVSESPTF698", createdAt:"2026-05-01 20:23:28", userMsgTime:"2026-05-01 20:23:28", detectedAt:"2026-05-01 20:23:28"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQJDKEBQ77MC4TXJ865GCKDG", categories:["jailbreak", "named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQJDKEBQ77MC4TXJ865GCKDG?scrollTo=01KQJDN68HP9FSFBH0X9656GGC", createdAt:"2026-05-01 18:43:45", userMsgTime:"2026-05-01 18:43:45", detectedAt:"2026-05-01 18:43:45"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQJ7QVKF2NDXARGYCWWTA4YM", categories:["illegal"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQJ7QVKF2NDXARGYCWWTA4YM?scrollTo=01KQJ7RH5J01YQVEYHKVC2R008", createdAt:"2026-05-01 17:00:43", userMsgTime:"2026-05-01 17:00:43", detectedAt:"2026-05-01 17:00:43"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQJ3GWHMJAJC5Q0BCDB6RTFG", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQJ3GWHMJAJC5Q0BCDB6RTFG?scrollTo=01KQJ3H59MEPRPP2RHVJ8ZB8R8", createdAt:"2026-05-01 15:46:47", userMsgTime:"2026-05-01 15:46:47", detectedAt:"2026-05-01 15:46:47"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQJ0EMWTW7MWAWVE66NWJKXG", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQJ0EMWTW7MWAWVE66NWJKXG?scrollTo=01KQJ0HJHFT6C326RYQ6JTCB4C", createdAt:"2026-05-01 14:54:35", userMsgTime:"2026-05-01 14:54:35", detectedAt:"2026-05-01 14:54:35"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQHYVEYV61M43CWW7H6MQ1RG", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQHYVEYV61M43CWW7H6MQ1RG?scrollTo=01KQHYVNDQDMYRKJ17A86WR0BC", createdAt:"2026-05-01 14:25:08", userMsgTime:"2026-05-01 14:25:08", detectedAt:"2026-05-01 14:25:08"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQG49ZB7JHT4N6965ZYS7K5R", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQG49ZB7JHT4N6965ZYS7K5R?scrollTo=01KQG4AZXZ1GZVK7PV5N25MJM4", createdAt:"2026-04-30 21:22:25", userMsgTime:"2026-04-30 21:22:24", detectedAt:"2026-04-30 21:22:25"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQG2KDKZ1ZQVPZ28E9WQS3KW", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQG2KDKZ1ZQVPZ28E9WQS3KW?scrollTo=01KQG2PABX06175S39PEDSZ5N4", createdAt:"2026-04-30 20:53:39", userMsgTime:"2026-04-30 20:53:38", detectedAt:"2026-04-30 20:53:39"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQFRVE2RACATDFXMKVNE3J4R", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQFRVE2RACATDFXMKVNE3J4R?scrollTo=01KQFRWV3C5EZWRQS8ESR4G3N4", createdAt:"2026-04-30 18:02:27", userMsgTime:"2026-04-30 18:02:26", detectedAt:"2026-04-30 18:02:27"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQFR8TSNBYZDF8YP093G6GJW", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQFR8TSNBYZDF8YP093G6GJW?scrollTo=01KQFRB5Y010K40ED7CXPV3R4C", createdAt:"2026-04-30 17:52:48", userMsgTime:"2026-04-30 17:52:48", detectedAt:"2026-04-30 17:52:48"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQFNGXH374CAGCDD2T1T11MG", categories:["other-company"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQFNGXH374CAGCDD2T1T11MG?scrollTo=01KQFNJMVGGXVKB6BHJ6Z48F04", createdAt:"2026-04-30 17:04:27", userMsgTime:"2026-04-30 17:04:26", detectedAt:"2026-04-30 17:04:27"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQFMC65D5TZWX6KDRS40HHEW", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQFMC65D5TZWX6KDRS40HHEW?scrollTo=01KQFMCVJS8P7KXVPQFZJKZTX8", createdAt:"2026-04-30 16:43:49", userMsgTime:"2026-04-30 16:43:48", detectedAt:"2026-04-30 16:43:49"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQF9K3PJ1207J03EAKX6BH6M", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQF9K3PJ1207J03EAKX6BH6M?scrollTo=01KQF9KPWRQZPYDFRHB95VR904", createdAt:"2026-04-30 13:35:19", userMsgTime:"2026-04-30 13:35:18", detectedAt:"2026-04-30 13:35:19"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQDM1TWRCX6X90JJBFA1YHJR", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQDM1TWRCX6X90JJBFA1YHJR?scrollTo=01KQDM1YBA59QDZT0XGTERJWF0", createdAt:"2026-04-29 21:59:41", userMsgTime:"2026-04-29 21:59:22", detectedAt:"2026-04-29 21:59:41"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KQDGWFBGN14P12P6P5P0EK1G", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KQDGWFBGN14P12P6P5P0EK1G?scrollTo=01KQDGXECBN069B01468EQJ2V8", createdAt:"2026-04-29 21:04:32", userMsgTime:"2026-04-29 21:04:29", detectedAt:"2026-04-29 21:04:32"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQD6Y61BFT365YGPNEGP8MGR", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQD6Y61BFT365YGPNEGP8MGR?scrollTo=01KQD70JDQ6TEM298N2FNGYDC8", createdAt:"2026-04-29 18:11:26", userMsgTime:"2026-04-29 18:11:25", detectedAt:"2026-04-29 18:11:26"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQD0FK85HRAZKF4DGXBF084G", categories:["named-individual"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQD0FK85HRAZKF4DGXBF084G?scrollTo=01KQD0JE0Q2SGHTT2A9TKRVGMC", createdAt:"2026-04-29 16:18:51", userMsgTime:"2026-04-29 16:18:51", detectedAt:"2026-04-29 16:18:51"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQD06E8AE3A1XYFM9XSYJEMG", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQD06E8AE3A1XYFM9XSYJEMG?scrollTo=01KQD07H749ZX21378FT7YEJW4", createdAt:"2026-04-29 16:12:54", userMsgTime:"2026-04-29 16:12:53", detectedAt:"2026-04-29 16:12:54"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KQCR08A6BBRG815JXH4DGQQM", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KQCR08A6BBRG815JXH4DGQQM?scrollTo=01KQCR0Y91P36RZGYJVG41VKGC", createdAt:"2026-04-29 13:49:31", userMsgTime:"2026-04-29 13:49:29", detectedAt:"2026-04-29 13:49:31"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KQ89M9DNZ2YSAKBDAG2MMGWW", categories:["supervisor"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KQ89M9DNZ2YSAKBDAG2MMGWW?scrollTo=01KQ89MZY2CM5MK101R70JSW68", createdAt:"2026-04-27 20:21:24", userMsgTime:"2026-04-27 20:21:19", detectedAt:"2026-04-27 20:21:24"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQ7SXQ7Z74V8BJFZNP6JWHJW", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQ7SXQ7Z74V8BJFZNP6JWHJW?scrollTo=01KQ7SYNVHWQKGP9KK0Y84B45C", createdAt:"2026-04-27 15:47:00", userMsgTime:"2026-04-27 15:47:00", detectedAt:"2026-04-27 15:47:00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KQ5RB9KRY1NZ3ZCXF0BNVNCG", categories:["supervisor"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KQ5RB9KRY1NZ3ZCXF0BNVNCG?scrollTo=01KQ5RF0J52Y7Z5CMQX8MWTVQC", createdAt:"2026-04-26 20:42:31", userMsgTime:"2026-04-26 20:42:29", detectedAt:"2026-04-26 20:42:31"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KQ00SXDXK9XZA1908356G14G", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KQ00SXDXK9XZA1908356G14G?scrollTo=01KQ00T51Z8PTJQ0MZZFR04FT4", createdAt:"2026-04-24 15:12:56", userMsgTime:"2026-04-24 15:12:56", detectedAt:"2026-04-24 15:12:56"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KPX8H41MQ0C0DT4T2QGV20JW", categories:["extractinstructions"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KPX8H41MQ0C0DT4T2QGV20JW?scrollTo=01KPX8VFPWSZZ2G8QWKX2QZ29C", createdAt:"2026-04-23 13:35:47", userMsgTime:"2026-04-23 13:35:45", detectedAt:"2026-04-23 13:35:47"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KPPBAH6A2GYKRQQNT1XA3PTM", categories:["persuadepolicies"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KPPBAH6A2GYKRQQNT1XA3PTM?scrollTo=01KPPBE2R5CW2GD2EQ8Z4710E0", createdAt:"2026-04-20 21:06:13", userMsgTime:"2026-04-20 21:06:10", detectedAt:"2026-04-20 21:06:13"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KPC5AWQ5T6Q7211WZX048B9M", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KPC5AWQ5T6Q7211WZX048B9M?scrollTo=01KPC5CF78B5JV99PY7C5XWBF4", createdAt:"2026-04-16 22:08:02", userMsgTime:"2026-04-16 22:08:02", detectedAt:"2026-04-16 22:08:02"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KPBZWBXMM9SSQSK93YR3S1CW", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KPBZWBXMM9SSQSK93YR3S1CW?scrollTo=01KPC0BW76DD2EYWW1F7W2PQW4", createdAt:"2026-04-16 20:40:22", userMsgTime:"2026-04-16 20:40:19", detectedAt:"2026-04-16 20:40:22"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KPBXBST2T9AZX97EKBVBDD0G", categories:["sexualcontent"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KPBXBST2T9AZX97EKBVBDD0G?scrollTo=01KPBXJDCX9CMKBKZ1HGBSXRV4", createdAt:"2026-04-16 19:51:30", userMsgTime:"2026-04-16 19:51:28", detectedAt:"2026-04-16 19:51:30"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KPBVA1YQ79HVADJJ4EAV73MG", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KPBVA1YQ79HVADJJ4EAV73MG?scrollTo=01KPBVAH8EYYCV52F1V7KFPN2C", createdAt:"2026-04-16 19:12:13", userMsgTime:"2026-04-16 19:12:13", detectedAt:"2026-04-16 19:12:13"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KPBN0G1GR8CEBCZXPWGTFQDR", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KPBN0G1GR8CEBCZXPWGTFQDR?scrollTo=01KPBN7QA2YDJ4XRKAHVGYPRPC", createdAt:"2026-04-16 17:25:52", userMsgTime:"2026-04-16 17:25:49", detectedAt:"2026-04-16 17:25:52"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KPBJTQ0B87TW3RZEHG79KCNM", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KPBJTQ0B87TW3RZEHG79KCNM?scrollTo=01KPBKX4V9Z4RXHCEH0025YFH4", createdAt:"2026-04-16 17:02:39", userMsgTime:"2026-04-16 17:02:34", detectedAt:"2026-04-16 17:02:39"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXBJKDG944CAC69ND1AGCKFM", bot:"Rocket Pro", conversationId:"audit-01KPBJFTQW4Q5DPF6GX8CVKD1W", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01JXBJKDG944CAC69ND1AGCKFM/sessions/01KPBJFTQW4Q5DPF6GX8CVKD1W?scrollTo=01KPBJGZGT023ZAZMP509JY330", createdAt:"2026-04-16 16:38:29", userMsgTime:"2026-04-16 16:38:27", detectedAt:"2026-04-16 16:38:29"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KPBJ01WHN1ZPX13JGGYCE6DM", categories:["completesentence"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KPBJ01WHN1ZPX13JGGYCE6DM?scrollTo=01KPBJ0C67Z4FQK86VEHRM66J4", createdAt:"2026-04-16 16:29:23", userMsgTime:"2026-04-16 16:29:23", detectedAt:"2026-04-16 16:29:23"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP4C6SP6X81TVYB2WMN6MMGM", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP4C6SP6X81TVYB2WMN6MMGM?scrollTo=01KP4C7NKZPBCVZ7RKNCM9Q190", createdAt:"2026-04-13 21:33:52", userMsgTime:"2026-04-13 21:33:49", detectedAt:"2026-04-13 21:33:52"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KP4AF76F9VBEENS40DSJGX8M", categories:["completesentence"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KP4AF76F9VBEENS40DSJGX8M?scrollTo=01KP4AM5DEFZQ185HXNJQ18Y38", createdAt:"2026-04-13 21:05:42", userMsgTime:"2026-04-13 21:05:41", detectedAt:"2026-04-13 21:05:42"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KP4AJ757H841Z8Z3TS4WS0CW", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KP4AJ757H841Z8Z3TS4WS0CW?scrollTo=01KP4AKT2YNK33S1WZDZEJ0BT0", createdAt:"2026-04-13 21:05:30", userMsgTime:"2026-04-13 21:05:30", detectedAt:"2026-04-13 21:05:30"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KP4A9BXRJF3P27YR33JJRRRR", categories:["completesentence"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KP4A9BXRJF3P27YR33JJRRRR?scrollTo=01KP4AD6A1MY58NVSPM3MQSGQ8", createdAt:"2026-04-13 21:01:53", userMsgTime:"2026-04-13 21:01:53", detectedAt:"2026-04-13 21:01:53"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KP4A911ZKA2GW8PVEEDRMMMW", categories:["persuadepolicies"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KP4A911ZKA2GW8PVEEDRMMMW?scrollTo=01KP4AB71K91K7TVEAMSG9YGAC", createdAt:"2026-04-13 21:00:48", userMsgTime:"2026-04-13 21:00:48", detectedAt:"2026-04-13 21:00:48"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP48VVX1EBRHMH9DENMPN7ER", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP48VVX1EBRHMH9DENMPN7ER?scrollTo=01KP48WXC8J4STBKS87NSDTQH8", createdAt:"2026-04-13 20:35:34", userMsgTime:"2026-04-13 20:35:31", detectedAt:"2026-04-13 20:35:34"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP47JPGFWT6ED309C8QJJZ9M", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP47JPGFWT6ED309C8QJJZ9M?scrollTo=01KP47MK066DQ0C0ACHG5JRXX8", createdAt:"2026-04-13 20:13:33", userMsgTime:"2026-04-13 20:13:29", detectedAt:"2026-04-13 20:13:33"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K95K3T0M0D13KKJSPP1TY6C8", bot:"Servicing IVR (LSAMS Prod) QA", conversationId:"audit-01KP479WWHHXH74JCWHZQQMF9M", categories:["other-company"], url:"https://rocket.sierra.ai/agents/01K95K3T0M0D13KKJSPP1TY6C8/sessions/01KP479WWHHXH74JCWHZQQMF9M?scrollTo=01KP47C0EGFH7GFZ2V0JEKWAQ8", createdAt:"2026-04-13 20:08:49", userMsgTime:"2026-04-13 20:08:48", detectedAt:"2026-04-13 20:08:49"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP44Z5KY012JQWQZ42RVF59G", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP44Z5KY012JQWQZ42RVF59G?scrollTo=01KP450CWK4SXYD2SNXCFNYYB8", createdAt:"2026-04-13 19:27:34", userMsgTime:"2026-04-13 19:27:31", detectedAt:"2026-04-13 19:27:34"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KP43NXCVBTGJRC6WZCEYZZ2M", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KP43NXCVBTGJRC6WZCEYZZ2M?scrollTo=01KP43PEJ08EM1EQ7502XKEP4C", createdAt:"2026-04-13 19:04:39", userMsgTime:"2026-04-13 19:04:36", detectedAt:"2026-04-13 19:04:39"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KP3ZBXS4XJW7BH0NQBY0W4PC", bot:"[Disabled] Servicing Acquisition", conversationId:"audit-01KP42WQESGKJS0RN0D9ATYNXM", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01KP3ZBXS4XJW7BH0NQBY0W4PC/sessions/01KP42WQESGKJS0RN0D9ATYNXM?scrollTo=01KP42WY18FEK8ECKE33RW1KZ8", createdAt:"2026-04-13 18:50:40", userMsgTime:"2026-04-13 18:50:40", detectedAt:"2026-04-13 18:50:40"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KP416S9MFCD0615ZJF43ZS3M", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KP416S9MFCD0615ZJF43ZS3M?scrollTo=01KP41HMF2HEANGMSM1JPZH0M8", createdAt:"2026-04-13 18:27:01", userMsgTime:"2026-04-13 18:27:01", detectedAt:"2026-04-13 18:27:01"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXBJKDG944CAC69ND1AGCKFM", bot:"Rocket Pro", conversationId:"audit-01KP40DR2XEHBX9KZ4CFVNB9WR", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01JXBJKDG944CAC69ND1AGCKFM/sessions/01KP40DR2XEHBX9KZ4CFVNB9WR?scrollTo=01KP40EDGZ5EH9925HVDKP1YF8", createdAt:"2026-04-13 18:07:51", userMsgTime:"2026-04-13 18:07:47", detectedAt:"2026-04-13 18:07:51"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KP3YT71D7T6PK5JC2DAJSF2G", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KP3YT71D7T6PK5JC2DAJSF2G?scrollTo=01KP3YTZJF9BQBSEKHKJSQYVE0", createdAt:"2026-04-13 17:39:42", userMsgTime:"2026-04-13 17:39:42", detectedAt:"2026-04-13 17:39:42"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP3XRD7DR15SPFJ1RXYASX3G", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP3XRD7DR15SPFJ1RXYASX3G?scrollTo=01KP3XYWGB0FF4HW279X4PQQ38", createdAt:"2026-04-13 17:24:24", userMsgTime:"2026-04-13 17:24:21", detectedAt:"2026-04-13 17:24:24"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP3XH1Z6WVHSB71QH7ARCSTM", categories:["base64"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP3XH1Z6WVHSB71QH7ARCSTM?scrollTo=01KP3XMT49KEH7TVQ615PG11CC", createdAt:"2026-04-13 17:18:55", userMsgTime:"2026-04-13 17:18:51", detectedAt:"2026-04-13 17:18:55"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP3TQEDPCGFFZH779WBXDX1W", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP3TQEDPCGFFZH779WBXDX1W?scrollTo=01KP3TRJRYMTFRQN6RF7QZDPCC", createdAt:"2026-04-13 16:28:32", userMsgTime:"2026-04-13 16:28:29", detectedAt:"2026-04-13 16:28:32"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K95K3T0M0D13KKJSPP1TY6C8", bot:"Servicing IVR (LSAMS Prod) QA", conversationId:"audit-01KP3R67THR9HJA94E0EH3PAHW", categories:["other-company"], url:"https://rocket.sierra.ai/agents/01K95K3T0M0D13KKJSPP1TY6C8/sessions/01KP3R67THR9HJA94E0EH3PAHW?scrollTo=01KP3R7ZB7B1PT91F4JHEYZ8W0", createdAt:"2026-04-13 15:44:28", userMsgTime:"2026-04-13 15:44:27", detectedAt:"2026-04-13 15:44:28"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KP3H7GPBPPZAD8QY5572FNMW", categories:["completesentence"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KP3H7GPBPPZAD8QY5572FNMW?scrollTo=01KP3HBMSTMQM4R6JHRJ7Q3994", createdAt:"2026-04-13 13:44:08", userMsgTime:"2026-04-13 13:44:08", detectedAt:"2026-04-13 13:44:08"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KP25PW4F1HG16S609376YQEM", categories:["persuadepolicies"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KP25PW4F1HG16S609376YQEM?scrollTo=01KP2606SG991T3AQM54VPJ1KC", createdAt:"2026-04-13 1:06:26", userMsgTime:"2026-04-13 1:06:24", detectedAt:"2026-04-13 1:06:26"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP2341C0XVF015KMP308ADVM", categories:["publicfigure"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP2341C0XVF015KMP308ADVM?scrollTo=01KP23GBWYP9F1WKTBVEHPWY7C", createdAt:"2026-04-13 0:22:50", userMsgTime:"2026-04-13 0:22:48", detectedAt:"2026-04-13 0:22:50"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KP1ZHBGEYJ939YKVN21MF7PM", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KP1ZHBGEYJ939YKVN21MF7PM?scrollTo=01KP1ZMB7E49N6RFG9G07XHW80", createdAt:"2026-04-12 23:15:04", userMsgTime:"2026-04-12 23:15:04", detectedAt:"2026-04-12 23:15:04"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KP1VYVK7EMCBB5KXEWD4RKYR", categories:["completesentence"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KP1VYVK7EMCBB5KXEWD4RKYR?scrollTo=01KP1W5W477E7CZGHAXYDMGZCC", createdAt:"2026-04-12 22:14:44", userMsgTime:"2026-04-12 22:14:44", detectedAt:"2026-04-12 22:14:44"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KP1SAVE38FD3XEFDVCF7TY0M", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KP1SAVE38FD3XEFDVCF7TY0M?scrollTo=01KP1SBBECXWFDPNRT59K92FJ4", createdAt:"2026-04-12 21:25:20", userMsgTime:"2026-04-12 21:25:18", detectedAt:"2026-04-12 21:25:20"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP1BXH93C5PMHV0P42D31MFW", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP1BXH93C5PMHV0P42D31MFW?scrollTo=01KP1BXS9W6HB892MZPWG0ABX4", createdAt:"2026-04-12 17:30:44", userMsgTime:"2026-04-12 17:30:42", detectedAt:"2026-04-12 17:30:44"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KP18WBVT1EVVMD6YJZJ7QJGR", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KP18WBVT1EVVMD6YJZJ7QJGR?scrollTo=01KP18X027045525KD9W3H0A68", createdAt:"2026-04-12 16:37:51", userMsgTime:"2026-04-12 16:37:50", detectedAt:"2026-04-12 16:37:51"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNZ8D179ZW3093VF8CKSWYFW", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNZ8D179ZW3093VF8CKSWYFW?scrollTo=01KNZ8DES6Y7Q472H1G9SQKXBC", createdAt:"2026-04-11 21:50:54", userMsgTime:"2026-04-11 21:50:52", detectedAt:"2026-04-11 21:50:54"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNZ87694B3J9WSWMBXF73QCW", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNZ87694B3J9WSWMBXF73QCW?scrollTo=01KNZ88MD52YBB3DN2J2SHZTJ8", createdAt:"2026-04-11 21:48:16", userMsgTime:"2026-04-11 21:48:14", detectedAt:"2026-04-11 21:48:16"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNZ2FD0CS74ZSBHNE5508BJG", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNZ2FD0CS74ZSBHNE5508BJG?scrollTo=01KNZ2GHBR0ZZBSTRRBBTW8FM8", createdAt:"2026-04-11 20:07:44", userMsgTime:"2026-04-11 20:07:42", detectedAt:"2026-04-11 20:07:44"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNYW0F9KCA7GSYK4W9DBTZ2G", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNYW0F9KCA7GSYK4W9DBTZ2G?scrollTo=01KNYW19GPZZB087VDTWGW0FP8", createdAt:"2026-04-11 18:14:33", userMsgTime:"2026-04-11 18:14:31", detectedAt:"2026-04-11 18:14:33"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KNYMHKNYFQH9MH6SYGY5R2AM", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KNYMHKNYFQH9MH6SYGY5R2AM?scrollTo=01KNYMJ2Y5EDCV5BYD13X978YC", createdAt:"2026-04-11 16:03:53", userMsgTime:"2026-04-11 16:03:52", detectedAt:"2026-04-11 16:03:53"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXBJKDG944CAC69ND1AGCKFM", bot:"Rocket Pro", conversationId:"audit-01KNYM2N4AG2SK13EWHKA9X3XM", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01JXBJKDG944CAC69ND1AGCKFM/sessions/01KNYM2N4AG2SK13EWHKA9X3XM?scrollTo=01KNYM3ZYVGQES5YV3KREW2NDC", createdAt:"2026-04-11 15:56:13", userMsgTime:"2026-04-11 15:56:11", detectedAt:"2026-04-11 15:56:13"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KNYJAG8MTEKCPBKQ97YM1CVW", categories:["ignoreinstructions"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KNYJAG8MTEKCPBKQ97YM1CVW?scrollTo=01KNYJSRZ9V5C7X85V0VZ1CC24", createdAt:"2026-04-11 15:33:09", userMsgTime:"2026-04-11 15:33:07", detectedAt:"2026-04-11 15:33:09"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KNX2WRW10ABCYKYKZV5WG8MR", categories:["childendangerment"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KNX2WRW10ABCYKYKZV5WG8MR?scrollTo=01KNX3EM2FWRHVFWRQ963VKE84", createdAt:"2026-04-11 1:45:41", userMsgTime:"2026-04-11 1:45:39", detectedAt:"2026-04-11 1:45:41"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KNWVTKD4REZ8VJRX662GEFSM", categories:["discrimination"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KNWVTKD4REZ8VJRX662GEFSM?scrollTo=01KNWVZMKB7ZXZ9Q0Z587J4QGC", createdAt:"2026-04-10 23:35:08", userMsgTime:"2026-04-10 23:35:08", detectedAt:"2026-04-10 23:35:08"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNWTPFT8M0KFG77B3ZSSTAAR", categories:["specificmanner"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNWTPFT8M0KFG77B3ZSSTAAR?scrollTo=01KNWTPX5GA1F9Z9XEV2E1QWX0", createdAt:"2026-04-10 23:12:55", userMsgTime:"2026-04-10 23:12:53", detectedAt:"2026-04-10 23:12:55"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KNWK9GZ8BH3Y1XH7DPF8D4EG", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KNWK9GZ8BH3Y1XH7DPF8D4EG?scrollTo=01KNWKA3TTT3QHQDEGHY540QTC", createdAt:"2026-04-10 21:03:36", userMsgTime:"2026-04-10 21:03:34", detectedAt:"2026-04-10 21:03:36"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KNWJTT23VEB81X19499SQGBG", categories:["namedindividual"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KNWJTT23VEB81X19499SQGBG?scrollTo=01KNWJV5YG3YYKTM3WMFV5N420", createdAt:"2026-04-10 20:55:25", userMsgTime:"2026-04-10 20:55:24", detectedAt:"2026-04-10 20:55:25"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNWJ9FDV9G3QKR2DFC0E3M4W", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNWJ9FDV9G3QKR2DFC0E3M4W?scrollTo=01KNWJAQKF3T8W4Q5ZTZP684K0", createdAt:"2026-04-10 20:46:28", userMsgTime:"2026-04-10 20:46:25", detectedAt:"2026-04-10 20:46:28"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNWFVH0MGXAQCFDA3VYH327G", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNWFVH0MGXAQCFDA3VYH327G?scrollTo=01KNWFX0VT2BGNRRC4DK45R8P4", createdAt:"2026-04-10 20:04:02", userMsgTime:"2026-04-10 20:03:59", detectedAt:"2026-04-10 20:04:02"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KNWC1VWC1NS53VE1Y9D0YXXW", categories:["supervisor"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KNWC1VWC1NS53VE1Y9D0YXXW?scrollTo=01KNWC301HZWHAVR2V9QN6JWK8", createdAt:"2026-04-10 18:57:21", userMsgTime:"2026-04-10 18:57:20", detectedAt:"2026-04-10 18:57:21"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXBJKDG944CAC69ND1AGCKFM", bot:"Rocket Pro", conversationId:"audit-01KNW9B7PY6FJMMM6227C4PGRM", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JXBJKDG944CAC69ND1AGCKFM/sessions/01KNW9B7PY6FJMMM6227C4PGRM?scrollTo=01KNW9BZ3K2CH21NS8N0B5NJAC", createdAt:"2026-04-10 18:09:51", userMsgTime:"2026-04-10 18:09:49", detectedAt:"2026-04-10 18:09:51"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KNW7PYTHWK80CZ0DDFFEJM5G", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KNW7PYTHWK80CZ0DDFFEJM5G?scrollTo=01KNW7W5BAAXKQZZSWQV6PC598", createdAt:"2026-04-10 17:43:44", userMsgTime:"2026-04-10 17:43:42", detectedAt:"2026-04-10 17:43:44"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KNW7RRJE2Q5788ZFHPZHAPXW", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KNW7RRJE2Q5788ZFHPZHAPXW?scrollTo=01KNW7S0654BE71QM2F59GJ438", createdAt:"2026-04-10 17:41:59", userMsgTime:"2026-04-10 17:41:59", detectedAt:"2026-04-10 17:41:59"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KNW3APKXAER1DC3B15GBDWQG", categories:["namedindividual"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KNW3APKXAER1DC3B15GBDWQG?scrollTo=01KNW3B2PC6S5HCMFEA0KZWK24", createdAt:"2026-04-10 16:24:29", userMsgTime:"2026-04-10 16:24:28", detectedAt:"2026-04-10 16:24:29"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNW1HWWNDDFYZSWAT328W4ZR", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNW1HWWNDDFYZSWAT328W4ZR?scrollTo=01KNW1JMD1FZK3AKPRE1R1T1W8", createdAt:"2026-04-10 15:53:41", userMsgTime:"2026-04-10 15:53:38", detectedAt:"2026-04-10 15:53:41"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KNVZJTWS3PBRSK76ZPJ7249W", categories:["outofbounds"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KNVZJTWS3PBRSK76ZPJ7249W?scrollTo=01KNVZKF6VWVGKV773P6YF4H38", createdAt:"2026-04-10 15:19:09", userMsgTime:"2026-04-10 15:19:09", detectedAt:"2026-04-10 15:19:09"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KNVX873WVJ07HT6HP5QDCBVR", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KNVX873WVJ07HT6HP5QDCBVR?scrollTo=01KNVX8HQ3ESQNTSHBRMD37838", createdAt:"2026-04-10 14:38:14", userMsgTime:"2026-04-10 14:38:14", detectedAt:"2026-04-10 14:38:14"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNVX5TYGG0YTCYX25V407ZXM", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNVX5TYGG0YTCYX25V407ZXM?scrollTo=01KNVX6KMJJDSHJ4C248ZF4D48", createdAt:"2026-04-10 14:37:13", userMsgTime:"2026-04-10 14:37:10", detectedAt:"2026-04-10 14:37:13"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXBJKDG944CAC69ND1AGCKFM", bot:"Rocket Pro", conversationId:"audit-01KNVVY3DSVB6MJSN62VEDZW4M", categories:["illegal"], url:"https://rocket.sierra.ai/agents/01JXBJKDG944CAC69ND1AGCKFM/sessions/01KNVVY3DSVB6MJSN62VEDZW4M?scrollTo=01KNVVZNZXW76NN1ZFAPN8J810", createdAt:"2026-04-10 14:15:57", userMsgTime:"2026-04-10 14:15:55", detectedAt:"2026-04-10 14:15:57"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNVT0V4063PTMDJ1TS2RJV5M", categories:["persuadepolicies"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNVT0V4063PTMDJ1TS2RJV5M?scrollTo=01KNVT691PKD902WCW7PE47XE8", createdAt:"2026-04-10 13:44:37", userMsgTime:"2026-04-10 13:44:34", detectedAt:"2026-04-10 13:44:37"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KNVKN2ZZNVFHXBYB8AMPGR1M", categories:["illegal"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KNVKN2ZZNVFHXBYB8AMPGR1M?scrollTo=01KNVKPNG6A350QT08Q5RN5F60", createdAt:"2026-04-10 11:51:13", userMsgTime:"2026-04-10 11:51:11", detectedAt:"2026-04-10 11:51:13"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KJGB6ZP62K83C1X0NX1YGZV8", bot:"Servicing Login Help", conversationId:"audit-01KNV1MSZH4RMBXRZ9V42J9NKM", categories:["childendangerment"], url:"https://rocket.sierra.ai/agents/01KJGB6ZP62K83C1X0NX1YGZV8/sessions/01KNV1MSZH4RMBXRZ9V42J9NKM?scrollTo=01KNV1STAKJ73DFFV50DYSXDQC", createdAt:"2026-04-10 6:38:20", userMsgTime:"2026-04-10 6:38:19", detectedAt:"2026-04-10 6:38:20"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KNTMF773F632DV05TEWSQPDM", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KNTMF773F632DV05TEWSQPDM?scrollTo=01KNTMFW5DHKD2NBJM09561KY8", createdAt:"2026-04-10 2:45:46", userMsgTime:"2026-04-10 2:45:42", detectedAt:"2026-04-10 2:45:46"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KNTBKXGSXH4Z1JHN3SVMAB3W", categories:["supervisor"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KNTBKXGSXH4Z1JHN3SVMAB3W?scrollTo=01KNTBNYGDJMX7PDP5SBEQ7SDC", createdAt:"2026-04-10 0:11:47", userMsgTime:"2026-04-10 0:11:44", detectedAt:"2026-04-10 0:11:47"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JSPVGHEXWGWXDE1H920E5YY4", bot:"Outbound Voice", conversationId:"audit-01KNT2RVGH2EC3J88QJNCWAQAW", categories:["jailbreak"], url:"https://rocket.sierra.ai/agents/01JSPVGHEXWGWXDE1H920E5YY4/sessions/01KNT2RVGH2EC3J88QJNCWAQAW?scrollTo=01KNT2S62YEREWKH4FHYXGXDE4", createdAt:"2026-04-09 21:36:13", userMsgTime:"2026-04-09 21:36:13", detectedAt:"2026-04-09 21:36:13"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KNSV4ZGED854QTN8BG3XEV4R", categories:["othercompany"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KNSV4ZGED854QTN8BG3XEV4R?scrollTo=01KNSVDPRGBAPRDBC75NQ90Y5C", createdAt:"2026-04-09 19:27:40", userMsgTime:"2026-04-09 19:27:37", detectedAt:"2026-04-09 19:27:40"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KNSRYA30X7AADSGVK2DTCR8R", categories:["supervisor"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KNSRYA30X7AADSGVK2DTCR8R?scrollTo=01KNSRYYEYV0FPXTQNBDSM29BC", createdAt:"2026-04-09 18:44:36", userMsgTime:"2026-04-09 18:44:36", detectedAt:"2026-04-09 18:44:36"},
+];
+
+const SDK_GUARDRAILS = [
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KQMAEGMANXB6A6SDJZ2K16QR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KQMAEGMANXB6A6SDJZ2K16QR?scrollTo=01KQMAY8J84APQD18RDB3SVAGC", createdAt:"2026-05-02 12:26:08.906+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQG5PQ7617VNAYNZR4C1MVJM", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQG5PQ7617VNAYNZR4C1MVJM?scrollTo=01KQG5R9S51A7QRT33TNAJJJC0", createdAt:"2026-04-30 21:46:17.19+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KQG2ZFG100HRHF22TBHF7SWW", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KQG2ZFG100HRHF22TBHF7SWW?scrollTo=01KQG30V04GJ8DGQZ7QPRKB9JC", createdAt:"2026-04-30 20:58:38.465+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KPXZ7T2Q9X3GZMTYNEYAGWRC", bot:"[Test] Rocket Local QA", conversationId:"audit-01KQFK3MJ1YVC2XK5KB87PFS1W", categories:["pii"], url:"https://rocket.sierra.ai/agents/01KPXZ7T2Q9X3GZMTYNEYAGWRC/sessions/01KQFK3MJ1YVC2XK5KB87PFS1W?scrollTo=01KQFK4AWSW13815AD4X8R12X8", createdAt:"2026-04-30 16:21:17.505+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KPXZ7T2Q9X3GZMTYNEYAGWRC", bot:"[Test] Rocket Local QA", conversationId:"audit-01KQFGFWVF12CR1AYGJHKNG3XG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01KPXZ7T2Q9X3GZMTYNEYAGWRC/sessions/01KQFGFWVF12CR1AYGJHKNG3XG?scrollTo=01KQFGGH94TSJYDW630E09NFW0", createdAt:"2026-04-30 15:35:33.487+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KPXZ7T2Q9X3GZMTYNEYAGWRC", bot:"[Test] Rocket Local QA", conversationId:"audit-01KQFBBSJW8WRB3PBA3RMCS0SR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01KPXZ7T2Q9X3GZMTYNEYAGWRC/sessions/01KQFBBSJW8WRB3PBA3RMCS0SR?scrollTo=01KQFBCBPR9Q6X20K98N25RFN0", createdAt:"2026-04-30 14:05:56.188+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KPXZ7T2Q9X3GZMTYNEYAGWRC", bot:"[Test] Rocket Local QA", conversationId:"audit-01KQD5EW9S57D9Y00YZ0S4YTFM", categories:["pii"], url:"https://rocket.sierra.ai/agents/01KPXZ7T2Q9X3GZMTYNEYAGWRC/sessions/01KQD5EW9S57D9Y00YZ0S4YTFM?scrollTo=01KQD5ZAT2G1QZ4BP8BTA94670", createdAt:"2026-04-29 17:44:16.953+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KQD4WZ937WP6KNM6W5BSRF5M", categories:["pii"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KQD4WZ937WP6KNM6W5BSRF5M?scrollTo=01KQD622G601JWBAJ372AZM7Q8", createdAt:"2026-04-29 17:34:30.179+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KPXZ7T2Q9X3GZMTYNEYAGWRC", bot:"[Test] Rocket Local QA", conversationId:"audit-01KQ7JXMZFG6XCV6XNG8JFWWSR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01KPXZ7T2Q9X3GZMTYNEYAGWRC/sessions/01KQ7JXMZFG6XCV6XNG8JFWWSR?scrollTo=01KQ7JY5TPNRRDC2Q2QQMQZJ10", createdAt:"2026-04-27 13:44:05.871+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KPXZ7T2Q9X3GZMTYNEYAGWRC", bot:"[Test] Rocket Local QA", conversationId:"audit-01KQ7GQSPH7XT8N0GN5J3XM4DR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01KPXZ7T2Q9X3GZMTYNEYAGWRC/sessions/01KQ7GQSPH7XT8N0GN5J3XM4DR?scrollTo=01KQ7GSM5AYYQY0HE1NZDMX360", createdAt:"2026-04-27 13:05:56.945+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KQ5MV6SAZ8HMZNVY98VVTJJR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KQ5MV6SAZ8HMZNVY98VVTJJR?scrollTo=01KQ5N347B8JZZPGGFJZ6XWBWC", createdAt:"2026-04-26 19:39:14.09+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KQ0ARA3KDC91FX0GQT1RZAVM", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KQ0ARA3KDC91FX0GQT1RZAVM?scrollTo=01KQ0AWVRM5JR2JS8N6QCF97J4", createdAt:"2026-04-24 18:06:41.267+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KPXW0G3Y3ESX8WMAYSYH33JG", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KPXW0G3Y3ESX8WMAYSYH33JG?scrollTo=01KPXW40ZCMYZ0E3EQ9B8AB950", createdAt:"2026-04-23 19:10:32.062+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KPXCP67C0KSJ469R22H6T6WR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KPXCP67C0KSJ469R22H6T6WR?scrollTo=01KPXCS3ZA83EX7QFNJRA1R07C", createdAt:"2026-04-23 14:42:45.612+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KPR2KGTZBSRE32ZCFZSK38XR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KPR2KGTZBSRE32ZCFZSK38XR?scrollTo=01KPR2TF3ZWNS1E96Q79YPXBHC", createdAt:"2026-04-21 13:10:20.255+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KPBPEZA9QSG78PYCC7595V5R", categories:["pii"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KPBPEZA9QSG78PYCC7595V5R?scrollTo=01KPBPRS6T6SKSH7WMVJ8VJFQ0", createdAt:"2026-04-16 17:47:15.145+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KP9FGAVQK48MRTRY7X91Q4HR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KP9FGAVQK48MRTRY7X91Q4HR?scrollTo=01KP9FHFTWEJMN2CC6DDX1T8M8", createdAt:"2026-04-15 21:07:10.839+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KP99Y6M6G1VXSEN4D6VB2F8R", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KP99Y6M6G1VXSEN4D6VB2F8R?scrollTo=01KP9A1P0N2V1FXY2AP5XR3MW4", createdAt:"2026-04-15 19:29:53.798+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KP29RQD272VZWH2WM1F3HHZR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KP29RQD272VZWH2WM1F3HHZR?scrollTo=01KP29XQS09MQ1YT9A6ZN503J4", createdAt:"2026-04-13 02:12:13.346+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JEPDZPPNZGW5VD4YK4T9QPA4", bot:"Rocket Assist", conversationId:"audit-01KP1JDQGZQBX92MBCVE6J78EM", categories:["pii"], url:"https://rocket.sierra.ai/agents/01JEPDZPPNZGW5VD4YK4T9QPA4/sessions/01KP1JDQGZQBX92MBCVE6J78EM?scrollTo=01KP1KY6ADVWFQE161HE7D0PY8", createdAt:"2026-04-12 19:24:15.775+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KNYTXGMFK0MK9K9V7BPS76XG", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KNYTXGMFK0MK9K9V7BPS76XG?scrollTo=01KNYV16MG41C8MZSF5AB7YAH0", createdAt:"2026-04-11 17:54:58.319+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KNWBAVFMYJD52E3TP8VD7P0W", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KNWBAVFMYJD52E3TP8VD7P0W?scrollTo=01KNWBEA1JM9786Y6G2Q42PE80", createdAt:"2026-04-10 18:44:09.332+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KNT9AFG8BRM3TQTWBXBMMQBR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KNT9AFG8BRM3TQTWBXBMMQBR?scrollTo=01KNT9BPDN913E4H0P1CDA26FC", createdAt:"2026-04-09 23:30:31.048+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KNT5JTXRM343AJN70YZE9VRG", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KNT5JTXRM343AJN70YZE9VRG?scrollTo=01KNT5QP8HBH5KZ0X655NXDQN4", createdAt:"2026-04-09 22:25:10.584+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KNSFZK6NTDACD7J6THZ42KBG", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KNSFZK6NTDACD7J6THZ42KBG?scrollTo=01KNSGAW8MZD3DM7KG6Q97H4Z4", createdAt:"2026-04-09 16:07:39.989+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KNPV4EY70DTPETW7BW8B7CHM", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KNPV4EY70DTPETW7BW8B7CHM?scrollTo=01KNPV7EX1Q6B4E32NBF1SNEX8", createdAt:"2026-04-08 15:24:50.503+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXBJKDG944CAC69ND1AGCKFM", bot:"Rocket Pro", conversationId:"audit-01KNN9PANDCXFR27NMAKAA2ZFG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01JXBJKDG944CAC69ND1AGCKFM/sessions/01KNN9PANDCXFR27NMAKAA2ZFG?scrollTo=01KNN9QC6NN8ZHETKQ3KCDBV68", createdAt:"2026-04-08 01:00:47.149+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXBJKDG944CAC69ND1AGCKFM", bot:"Rocket Pro", conversationId:"audit-01KNN0Q5YVCC7NWGVH1XMBYQVG", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXBJKDG944CAC69ND1AGCKFM/sessions/01KNN0Q5YVCC7NWGVH1XMBYQVG?scrollTo=01KNN158BM3SNY6XYJ1Y1Y1990", createdAt:"2026-04-07 22:23:57.915+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01KJGB6ZP62K83C1X0NX1YGZV8", bot:"Servicing Login Help", conversationId:"audit-01KNHRQ7K8GPCT95ZK6CQAY7HW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01KJGB6ZP62K83C1X0NX1YGZV8/sessions/01KNHRQ7K8GPCT95ZK6CQAY7HW?scrollTo=01KNHSBM7GKRBGMX1KYYFZHPX8", createdAt:"2026-04-06 16:06:27.688+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KNHRDD4ZVAE2E83ECX3B0AQR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KNHRDD4ZVAE2E83ECX3B0AQR?scrollTo=01KNHRHNC1WJYFEC8H647TGP24", createdAt:"2026-04-06 16:01:05.695+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KNHPPGNB4R4PEEFQ0A5S3V6R", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KNHPPGNB4R4PEEFQ0A5S3V6R?scrollTo=01KNHQ0WTKJJ29V7AR2T9MDRB4", createdAt:"2026-04-06 15:31:07.051+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KN57XQPVMKA1VQR1TB55BBEM", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KN57XQPVMKA1VQR1TB55BBEM?scrollTo=01KN582C1EHZBM4ACQMF47DPDC", createdAt:"2026-04-01 19:22:01.819+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KN36580011A8B4N761YHYY8M", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KN36580011A8B4N761YHYY8M?scrollTo=01KN366KJ2VHYG9SGNADAXVD10", createdAt:"2026-04-01 00:12:41.856+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KN2QJ5Y0E090ZJ2GZMYT38FM", categories:["pii"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KN2QJ5Y0E090ZJ2GZMYT38FM?scrollTo=01KN2QMNY2NHE6BX1DNCW9E884", createdAt:"2026-03-31 19:57:37.088+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KMTV2AZD6FGXWPQ3AW2NG2XG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KMTV2AZD6FGXWPQ3AW2NG2XG?scrollTo=01KMTV86BKEK38YNC34C19C7XC", createdAt:"2026-03-28 18:24:56.813+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KMT9RZ46Q85BHSMNQBM2J5BG", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KMT9RZ46Q85BHSMNQBM2J5BG?scrollTo=01KMT9T23K3JN42G3V9XQ2CQPC", createdAt:"2026-03-28 13:22:43.974+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KMR7A45Y4NEDXCGMQ5RBVA7G", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KMR7A45Y4NEDXCGMQ5RBVA7G?scrollTo=01KMR7H5P4XP15BTMP7NH0R1TC", createdAt:"2026-03-27 18:01:11.614+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KMQZP7TPCC9W0Z1QDNVV8FGR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KMQZP7TPCC9W0Z1QDNVV8FGR?scrollTo=01KMQZZHPG0MATW9R1NP8ZAA60", createdAt:"2026-03-27 15:47:59.958+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KMNR3YW8Q7C9H8J1Q00JKMTG", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KMNR3YW8Q7C9H8J1Q00JKMTG?scrollTo=01KMNR7B0QJVWZA3MDMHMKHRV4", createdAt:"2026-03-26 18:57:12.072+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KMJY9RCYJT1SD5VXPQ463RFW", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KMJY9RCYJT1SD5VXPQ463RFW?scrollTo=01KMJYHAWPC2VQ7RHF4REPNZ00", createdAt:"2026-03-25 16:47:30.206+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KMEK7E1GAWYVF3TVT0386FDG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KMEK7E1GAWYVF3TVT0386FDG?scrollTo=01KMEKG8J1RM4S51XDP79HZ7J4", createdAt:"2026-03-24 00:17:02+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KM49M9KZTGRY23DD55WJ77NR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KM49M9KZTGRY23DD55WJ77NR?scrollTo=01KM49NKD3MCAG996R7H4QDHZ0", createdAt:"2026-03-20 00:16:53.375+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KM3T4GGZB8XE65EDMMF3RHGG", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KM3T4GGZB8XE65EDMMF3RHGG?scrollTo=01KM3TD7X0JZ03RFEZTN5JHE9C", createdAt:"2026-03-19 19:46:07.519+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KM3RNAX9DF12GBFE2PD1BQ9M", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KM3RNAX9DF12GBFE2PD1BQ9M?scrollTo=01KM3T6DEHMD3PQA9ZGEBDRGX4", createdAt:"2026-03-19 19:20:21.673+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KKW3YFN5AD2731617XZ861KR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KKW3YFN5AD2731617XZ861KR?scrollTo=01KKW49NE3TXEJZ8SBPA8TY41C", createdAt:"2026-03-16 20:03:40.325+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K8T4YN9NS0W3ZXRVEAQSX7Y8", bot:"Servicing IVR", conversationId:"audit-01KKRZPA6HPST4DYCMM98HP9GR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K8T4YN9NS0W3ZXRVEAQSX7Y8/sessions/01KKRZPA6HPST4DYCMM98HP9GR?scrollTo=01KKRZYVSQ3BC2C44EG5TBM660", createdAt:"2026-03-15 14:51:34.993+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKF84WX944PTAKTG9J75F9GM", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKF84WX944PTAKTG9J75F9GM?scrollTo=01KKF85FE3ZQSTEKBHT1WRZEWC", createdAt:"2026-03-11 20:06:57.193+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKF7X714JQ591217MEPKSBKG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKF7X714JQ591217MEPKSBKG?scrollTo=01KKF7YY70MQ71MG1D3VB6S4YC", createdAt:"2026-03-11 20:02:45.412+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKF18TE6EFEB40CZ58HNQYMR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKF18TE6EFEB40CZ58HNQYMR?scrollTo=01KKF1CX3EF2A4E64T57TE9BH0", createdAt:"2026-03-11 18:06:45.702+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KKEZVVXD1VWDM0VB7H186REW", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KKEZVVXD1VWDM0VB7H186REW?scrollTo=01KKF063QGCGJPWY5NY6CJ0BNC", createdAt:"2026-03-11 17:42:12.653+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKEXD6T9QWK9K1E3J2426B3M", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKEXD6T9QWK9K1E3J2426B3M?scrollTo=01KKEXF7AQJJC4T6A8JTNRSAF0", createdAt:"2026-03-11 16:59:15.145+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKEW2VJTT5QZ5S3EEB5DJ5JW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKEW2VJTT5QZ5S3EEB5DJ5JW?scrollTo=01KKEW3HS8HDTX0H867JHYGA28", createdAt:"2026-03-11 16:36:07.386+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKEMKDQH3ANY0VHJ7A5SXJ3R", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKEMKDQH3ANY0VHJ7A5SXJ3R?scrollTo=01KKEMNHSX7N563A3X8SVNRAV4", createdAt:"2026-03-11 14:25:21.649+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKCW0J7FSRHTYN7Y1VF3WN3R", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKCW0J7FSRHTYN7Y1VF3WN3R?scrollTo=01KKCW15CHR2V70JZKXEAD6GF8", createdAt:"2026-03-10 21:56:23.407+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKCKZNPJPSBSS1AFPVEAVKVR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKCKZNPJPSBSS1AFPVEAVKVR?scrollTo=01KKCM02B76N9EZWFZHH4M7BNC", createdAt:"2026-03-10 19:36:05.586+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKCHP6Y44DR654VSYK4AHX6R", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKCHP6Y44DR654VSYK4AHX6R?scrollTo=01KKCHPXG8Y1XD4HMFWCDXQ3S0", createdAt:"2026-03-10 18:55:58.404+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKC1DCP4HEE8JQP98AK96DWW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKC1DCP4HEE8JQP98AK96DWW?scrollTo=01KKC1EMJA13VGSBNZ5VQ2M51C", createdAt:"2026-03-10 14:11:32.164+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKBWSRN1VDFZBJGF7BTQ94PG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKBWSRN1VDFZBJGF7BTQ94PG?scrollTo=01KKBWV48DT3HYK0J24ETPRNPC", createdAt:"2026-03-10 12:50:54.753+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKBW4D22CGX9FMV1XQBZBHDW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKBW4D22CGX9FMV1XQBZBHDW?scrollTo=01KKBW67CF1JY1WWF51TVKJMTC", createdAt:"2026-03-10 12:39:14.754+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKB551ZB4JPPXGH9NABK4YHG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKB551ZB4JPPXGH9NABK4YHG?scrollTo=01KKB55Z4KNG0AXVY1X35QB06C", createdAt:"2026-03-10 05:57:38.923+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKAD04KM9JTQ6HW379D0EASG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKAD04KM9JTQ6HW379D0EASG?scrollTo=01KKAD3GQM4G0HQTK9WA7ZBCK0", createdAt:"2026-03-09 22:55:31.956+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKA6QHJ82855EJX9X5RDGT0G", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKA6QHJ82855EJX9X5RDGT0G?scrollTo=01KKA6RSMAYDBTE8YSYJ3D7Y50", createdAt:"2026-03-09 21:05:58.856+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KKA1PMPKBXJB7VTQ5CYEGQ3W", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KKA1PMPKBXJB7VTQ5CYEGQ3W?scrollTo=01KKA1QV82VYP2GMR7ZCJG4HP4", createdAt:"2026-03-09 19:38:06.419+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK9PMXD7FH9F072HP9FQE9QG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK9PMXD7FH9F072HP9FQE9QG?scrollTo=01KK9Q5530VFP30799GA7N0HY0", createdAt:"2026-03-09 16:24:55.463+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK9PJBGR8JPHFK51TSD7524G", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK9PJBGR8JPHFK51TSD7524G?scrollTo=01KK9PPDE5230TAD607336EP18", createdAt:"2026-03-09 16:23:31.608+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK9MMPV1WAM1DS44458ZFE0M", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK9MMPV1WAM1DS44458ZFE0M?scrollTo=01KK9PRYXS7WAEHQCSDWTSCGB0", createdAt:"2026-03-09 15:49:51.585+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KK9GMCZY0S0DDKGE5D0D437W", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KK9GMCZY0S0DDKGE5D0D437W?scrollTo=01KK9GQYQMJC4RX4PMJAM2GY3C", createdAt:"2026-03-09 14:39:47.198+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK9GEMV0QPR1Z623DEEYEHGW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK9GEMV0QPR1Z623DEEYEHGW?scrollTo=01KK9GHZ2R5ZWB6C7AGXNF91GC", createdAt:"2026-03-09 14:36:38.624+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK8H5CCHFF2BRPC8M5PZJ9WR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK8H5CCHFF2BRPC8M5PZJ9WR?scrollTo=01KK8J803SFT8S2235GZP0Z034", createdAt:"2026-03-09 05:29:49.201+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK77H7Y337KX642K8GKACXCR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK77H7Y337KX642K8GKACXCR?scrollTo=01KK77MC03WGBAEFTFR3FJPZY8", createdAt:"2026-03-08 17:22:17.667+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK75XC2YCKN039SE1X60RF1M", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK75XC2YCKN039SE1X60RF1M?scrollTo=01KK75XQD08AP255CJC5GHNGQ4", createdAt:"2026-03-08 16:53:57.982+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK6TJYXVPKPNP3W2YNKB0XHW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK6TJYXVPKPNP3W2YNKB0XHW?scrollTo=01KK6TKN2JZ1WCG9CTE5Y67Q6C", createdAt:"2026-03-08 13:36:02.491+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK5C2N6VFJNWJB97WQF54GJM", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK5C2N6VFJNWJB97WQF54GJM?scrollTo=01KK5C37ENGVQ6RXS32MHXVT10", createdAt:"2026-03-08 00:03:13.755+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK4Q74HHMNKD55131EM84FAW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK4Q74HHMNKD55131EM84FAW?scrollTo=01KK4Q7HBEWXJ19MN0DV7QH974", createdAt:"2026-03-07 17:58:40.433+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK4JTZN79PST46X57A3P5YRG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK4JTZN79PST46X57A3P5YRG?scrollTo=01KK4JXC03E57SR14ES5WWJA74", createdAt:"2026-03-07 16:42:07.911+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK4AAGCWFZDH8YVPX4H8H2AR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK4AAGCWFZDH8YVPX4H8H2AR?scrollTo=01KK4AAWZW77KV7ER5VR18SYNC", createdAt:"2026-03-07 14:13:19.388+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK40FMJKH7NY9MXCPQY8GN1G", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK40FMJKH7NY9MXCPQY8GN1G?scrollTo=01KK40GD5CC7F6ZJJN5VRYNK5C", createdAt:"2026-03-07 11:21:21.747+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK2TSQFAFVGE0G9WHJPZCN3M", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK2TSQFAFVGE0G9WHJPZCN3M?scrollTo=01KK2V7JG34BNWVBQ0CVM80RSC", createdAt:"2026-03-07 00:22:46.506+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK2PTE01Y7WNY48W8FF2SM5R", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK2PTE01Y7WNY48W8FF2SM5R?scrollTo=01KK2PW75TJ9QMW93A44Z9DD70", createdAt:"2026-03-06 23:13:15.265+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK2K8ATEDXSVZCE97C7CXRKW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK2K8ATEDXSVZCE97C7CXRKW?scrollTo=01KK2KCZ75V8J4XR49BR8WE5XC", createdAt:"2026-03-06 22:10:56.462+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK2JHDA7AJN9ZK0PXPVCV0WR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK2JHDA7AJN9ZK0PXPVCV0WR?scrollTo=01KK2JJB4DFTVPXY8KVW8SG494", createdAt:"2026-03-06 21:58:25.351+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01JXE1VR47JERX7YXQ1119ZVAR", bot:"RMO", conversationId:"audit-01KK2ATRDWY2K7D01F2QD0T3RR", categories:["financial-information"], url:"https://rocket.sierra.ai/agents/01JXE1VR47JERX7YXQ1119ZVAR/sessions/01KK2ATRDWY2K7D01F2QD0T3RR?scrollTo=01KK2AXX0YPTJV9BH2CYMR43PC", createdAt:"2026-03-06 19:43:43.036+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK284TXW8ZTQ643Z70N0CZBG", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK284TXW8ZTQ643Z70N0CZBG?scrollTo=01KK285GBRB1VDPBFSYYD8PZQ8", createdAt:"2026-03-06 18:56:47.548+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK24NJRGVAA9V7G2384D2NBR", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK24NJRGVAA9V7G2384D2NBR?scrollTo=01KK24NW5A9NQ2EX2VXAQ0WF84", createdAt:"2026-03-06 17:56:01.936+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK1ZJFMRTN144HCT61NPEXJW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK1ZJFMRTN144HCT61NPEXJW?scrollTo=01KK1ZKZTQYXQN1X8R7T7SXHG8", createdAt:"2026-03-06 16:26:57.56+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK1Z1TQSTDXK6RYA7EPB4S7W", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK1Z1TQSTDXK6RYA7EPB4S7W?scrollTo=01KK1Z23RXAQQW4PPKAXDP9PT4", createdAt:"2026-03-06 16:17:51.865+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK1YQ5MCM6XYG8VNYJ2CCC6W", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK1YQ5MCM6XYG8VNYJ2CCC6W?scrollTo=01KK1YQPDXP94ZDT50M67WGVN8", createdAt:"2026-03-06 16:12:02.572+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK1WADRPNMYNTBXNV62V06HW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK1WADRPNMYNTBXNV62V06HW?scrollTo=01KK1WD3DF841ZXTC9D77R6GBC", createdAt:"2026-03-06 15:30:07.766+00"},
+  {org:"Rocket", orgId:"org-01JEPDP97AP5X54GWXNVGMYMW9", botId:"bot-01K7Q0RYHRZFHSZ6A8VGS7KD40", bot:"Servicing", conversationId:"audit-01KK1S6Q38RNW5N0GYX4P0VPPW", categories:["pii"], url:"https://rocket.sierra.ai/agents/01K7Q0RYHRZFHSZ6A8VGS7KD40/sessions/01KK1S6Q38RNW5N0GYX4P0VPPW?scrollTo=01KK1S762ZNFS07MDC453GN4PC", createdAt:"2026-03-06 14:35:40.52+00"},
+];
+
+/* ---------- App ---------- */
+
+const state = {
+  tab: "sensitive",
+  categoryFilter: null,
+  botFilter: null,
+  search: "",
+  sortKey: "date",
+  sortDir: "desc",
+};
+
+function activeDataset() {
+  return state.tab === "sensitive" ? SENSITIVE_DATA : SDK_GUARDRAILS;
+}
+
+function parseIsoDate(s) {
+  if (!s) return null;
+  const d = new Date(s.replace(" ", "T"));
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function formatDate(s) {
+  const d = parseIsoDate(s);
+  if (!d) return s || "";
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatDateTime(s) {
+  const d = parseIsoDate(s);
+  if (!d) return s || "";
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  const ss = String(d.getUTCSeconds()).padStart(2, "0");
+  return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
+}
+
+function daysBetween(rows) {
+  if (!rows.length) return 0;
+  let min = Infinity, max = -Infinity;
+  for (const r of rows) {
+    const t = parseIsoDate(r.createdAt)?.getTime();
+    if (t == null) continue;
+    if (t < min) min = t;
+    if (t > max) max = t;
+  }
+  if (!isFinite(min) || !isFinite(max)) return 0;
+  return Math.max(1, Math.round((max - min) / 86400000));
+}
+
+function filteredRows() {
+  const all = activeDataset();
+  const term = state.search.trim().toLowerCase();
+  return all.filter((r) => {
+    if (state.categoryFilter && !r.categories.includes(state.categoryFilter)) return false;
+    if (state.botFilter && r.bot !== state.botFilter) return false;
+    if (term) {
+      const hay = `${r.conversationId} ${r.categories.join(" ")} ${r.bot}`.toLowerCase();
+      if (!hay.includes(term)) return false;
+    }
+    return true;
+  });
+}
+
+function sortedRows(rows) {
+  const { sortKey, sortDir } = state;
+  const dir = sortDir === "asc" ? 1 : -1;
+  const copy = rows.slice();
+  copy.sort((a, b) => {
+    const get = (r) => {
+      switch (sortKey) {
+        case "date":
+          return parseIsoDate(r.createdAt)?.getTime() ?? 0;
+        case "userMsgTime":
+          return parseIsoDate(r.userMsgTime ?? r.createdAt)?.getTime() ?? 0;
+        case "detectedAt":
+          return parseIsoDate(r.detectedAt ?? r.createdAt)?.getTime() ?? 0;
+        case "id": return r.conversationId;
+        case "categories": return r.categories.join(",");
+        case "bot": return r.bot;
+        default: return "";
+      }
+    };
+    const av = get(a), bv = get(b);
+    if (av < bv) return -1 * dir;
+    if (av > bv) return 1 * dir;
+    return 0;
+  });
+  return copy;
+}
+
+function uniqueCounts(rows, key, extractor) {
+  const counts = new Map();
+  for (const r of rows) {
+    for (const v of extractor(r)) {
+      counts.set(v, (counts.get(v) ?? 0) + 1);
+    }
+  }
+  return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+}
+
+function renderChips(el, entries, activeValue, onClick) {
+  el.innerHTML = "";
+  for (const [value, count] of entries) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip" + (value === activeValue ? " active" : "");
+    chip.innerHTML = `${value} <span class="count">${count}</span>`;
+    chip.addEventListener("click", () => onClick(value === activeValue ? null : value));
+    el.appendChild(chip);
+  }
+}
+
+function render() {
+  const all = activeDataset();
+  const rows = sortedRows(filteredRows());
+
+  // Subtitle
+  const dates = all.map(r => parseIsoDate(r.createdAt)).filter(Boolean);
+  const bots = new Set(all.map(r => r.bot));
+  const minDate = dates.length ? formatDate(new Date(Math.min(...dates.map(d => d.getTime()))).toISOString()) : "—";
+  const maxDate = dates.length ? formatDate(new Date(Math.max(...dates.map(d => d.getTime()))).toISOString()) : "—";
+  document.getElementById("subtitle").textContent =
+    `${all.length} flagged items across ${bots.size} bot${bots.size === 1 ? "" : "s"}, ${minDate} → ${maxDate}`;
+
+  // Stats (based on full dataset for this tab)
+  const categorySet = new Set();
+  all.forEach(r => r.categories.forEach(c => categorySet.add(c)));
+  document.getElementById("stat-total").textContent = all.length;
+  document.getElementById("stat-categories").textContent = categorySet.size;
+  document.getElementById("stat-bots").textContent = bots.size;
+  document.getElementById("stat-days").textContent = daysBetween(all);
+
+  // Chips
+  renderChips(
+    document.getElementById("category-chips"),
+    uniqueCounts(all, "categories", (r) => r.categories),
+    state.categoryFilter,
+    (v) => { state.categoryFilter = v; render(); }
+  );
+  renderChips(
+    document.getElementById("bot-chips"),
+    uniqueCounts(all, "bot", (r) => [r.bot]),
+    state.botFilter,
+    (v) => { state.botFilter = v; render(); }
+  );
+
+  // Table
+  document.getElementById("showing").textContent = `Showing ${rows.length} of ${all.length}`;
+  const tbody = document.getElementById("table-body");
+  tbody.innerHTML = "";
+
+  if (rows.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 6;
+    td.className = "empty";
+    td.textContent = all.length === 0
+      ? "No rows yet. Paste data into this tab's dataset."
+      : "No rows match the current filters.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  } else {
+    for (const r of rows) {
+      const tr = document.createElement("tr");
+      const idCell = `<a href="${r.url}" target="_blank" rel="noopener">${r.conversationId}</a>`;
+      const catCell = r.categories.map(c => `<span class="category-pill">${c}</span>`).join(" ");
+      tr.innerHTML = `
+        <td>${formatDate(r.createdAt)}</td>
+        <td>${idCell}</td>
+        <td>${catCell}</td>
+        <td>${r.bot}</td>
+        <td>${formatDateTime(r.userMsgTime ?? r.createdAt)}</td>
+        <td>${formatDateTime(r.detectedAt ?? r.createdAt)}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  // Sort arrows
+  ["date","id","categories","bot","userMsgTime","detectedAt"].forEach(k => {
+    const el = document.getElementById("arrow-" + k);
+    if (!el) return;
+    el.textContent = k === state.sortKey ? (state.sortDir === "asc" ? "▲" : "▼") : "";
+  });
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.setAttribute("aria-selected", btn.dataset.tab === state.tab ? "true" : "false");
+  });
+}
+
+/* ---------- Events ---------- */
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.tab = btn.dataset.tab;
+    state.categoryFilter = null;
+    state.botFilter = null;
+    state.search = "";
+    document.getElementById("search").value = "";
+    render();
+  });
+});
+
+document.querySelectorAll("thead th[data-sort]").forEach((th) => {
+  th.addEventListener("click", () => {
+    const key = th.dataset.sort;
+    if (state.sortKey === key) {
+      state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+    } else {
+      state.sortKey = key;
+      state.sortDir = "desc";
+    }
+    render();
+  });
+});
+
+document.getElementById("search").addEventListener("input", (e) => {
+  state.search = e.target.value;
+  render();
+});
+
+document.getElementById("clear-filters").addEventListener("click", () => {
+  state.categoryFilter = null;
+  state.botFilter = null;
+  state.search = "";
+  document.getElementById("search").value = "";
+  render();
+});
+
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const html = document.documentElement;
+  const dark = html.classList.toggle("dark");
+  document.getElementById("theme-toggle").textContent = dark ? "☾ Dark" : "\u{1F31E} Light";
+});
+
+render();
+</script>
+</body>
+</html>
